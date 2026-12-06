@@ -47,6 +47,7 @@ madvise_MADV_DONTNEED_zeroes_pages(void) {
 		if (opt_abort) {
 			abort();
 		}
+		return -1;
 	}
 
 	memset(addr, 'A', size);
@@ -120,8 +121,11 @@ JEMALLOC_ALWAYS_INLINE bool
 os_overcommit_boot(void) {
 #ifdef JEMALLOC_PURGE_MADVISE_DONTNEED_ZEROS
 	if (!opt_trust_madvise) {
-		madvise_dont_need_zeros_is_faulty =
-		    !madvise_MADV_DONTNEED_zeroes_pages();
+		int works = madvise_MADV_DONTNEED_zeroes_pages();
+		if (works < 0) {
+			return true;
+		}
+		madvise_dont_need_zeros_is_faulty = !works;
 		if (madvise_dont_need_zeros_is_faulty) {
 			malloc_write(
 			    "<jemalloc>: MADV_DONTNEED does not work (memset will be used instead)\n");
