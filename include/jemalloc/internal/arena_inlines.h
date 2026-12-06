@@ -80,9 +80,9 @@ percpu_arena_update(tsd_t *tsd, unsigned cpu) {
 	if (oldind != cpu) {
 		unsigned newind = cpu;
 		arena_t *newarena = arena_get(tsd_tsdn(tsd), newind, true);
-		assert(newarena != NULL);
-
-		thread_migrate_arena(tsd, oldarena, newarena);
+		if (likely(newarena != NULL)) {
+			thread_migrate_arena(tsd, oldarena, newarena);
+		}
 	}
 }
 

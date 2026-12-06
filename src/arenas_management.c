@@ -158,7 +158,9 @@ arena_init(tsdn_t *tsdn, unsigned ind, const arena_config_t *config) {
 	arena = arena_init_locked(tsdn, ind, config);
 	malloc_mutex_unlock(tsdn, &arenas_lock);
 
-	arena_new_create_background_thread(tsdn, ind);
+	if (arena != NULL) {
+		arena_new_create_background_thread(tsdn, ind);
+	}
 
 	return arena;
 }
@@ -229,7 +231,9 @@ arena_choose_hard(tsd_t *tsd, bool internal) {
 	if (have_percpu_arena && PERCPU_ARENA_ENABLED(opt_percpu_arena)) {
 		unsigned choose = percpu_arena_choose();
 		ret = arena_get(tsd_tsdn(tsd), choose, true);
-		assert(ret != NULL);
+		if (unlikely(ret == NULL)) {
+			ret = arena_get(tsd_tsdn(tsd), 0, false);
+		}
 		arena_bind(tsd, arena_ind_get(ret), false);
 		arena_bind(tsd, arena_ind_get(ret), true);
 
@@ -302,18 +306,17 @@ arena_choose_hard(tsd_t *tsd, bool internal) {
 					    tsd_tsdn(tsd), choose[j], false);
 				}
 			} else {
-				arena_t *arena;
-
 				/* Initialize a new arena. */
-				choose[j] = first_null;
-				arena = arena_init_locked(tsd_tsdn(tsd),
-				    choose[j], &arena_config_default);
-				if (arena == NULL) {
-					malloc_mutex_unlock(
-					    tsd_tsdn(tsd), &arenas_lock);
-					return NULL;
+				arena_t *arena = arena_init_locked(
+				    tsd_tsdn(tsd), first_null,
+				    &arena_config_default);
+				if (arena != NULL) {
+					choose[j] = first_null;
+					is_new_arena[j] = true;
+				} else {
+					arena = arena_get(
+					    tsd_tsdn(tsd), choose[j], false);
 				}
-				is_new_arena[j] = true;
 				if (!!j == internal) {
 					ret = arena;
 				}
